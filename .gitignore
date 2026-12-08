@@ -8,3 +8,5 @@ htmlcov/
 dist/
 build/
 *.csv
+*.docx
+*.pdf

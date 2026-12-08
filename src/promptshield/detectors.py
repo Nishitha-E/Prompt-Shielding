@@ -28,15 +28,31 @@ class PIIDetector:
         re.IGNORECASE,
     )
     PINCODE_PATTERN=re.compile(
-        r"(?:PIN(?:\s*Code)?|Postal\s*Code|Pincode)[\s.:#-]+([1-9][0-9]{5})\b",
+        r"(?<!Venue\s)(?:PIN(?:\s*Code)?|Postal\s*Code|Pincode)[\s.:#-]+([1-9][0-9]{5})\b",
+        re.IGNORECASE,
+    )
+    ADDRESS_PINCODE_PATTERN=re.compile(
+        r"(?:Address\s*[:\-][^\r\n]{0,40}?\b|(?:hyderabad|secunderabad|bengaluru|bangalore|chennai|mumbai|delhi|kolkata|pune)[\s,-]+)([1-9][0-9]{5})\b",
         re.IGNORECASE,
     )
     NAME_HEADER_PATTERN=re.compile(
-        r"(?:Name|Student(?:\s*Name)?|Candidate(?:\s*Name)?|Applicant(?:\s*Name)?)\s*[:\-]\s*([A-Za-z. ]{3,35})(?=(?:\s{2,}|\r?\n|,|$))",
+        r"(?:Name|Student(?:\s*Name)?|Candidate(?:\s*Name)?|Applicant(?:\s*Name)?|Father(?:'s)?(?:\s*Name)?|Mother(?:'s)?(?:\s*Name)?|Parent(?:\s*Name)?|Guardian(?:\s*Name)?|Scholar(?:\s*Name)?|Fellow(?:\s*Name)?)\s*[:\-]\s*([A-Za-z. ]{3,35}?)(?=(?:\s{2,}|\s*(?:\r?\n|,|\||$)))",
+        re.IGNORECASE,
+    )
+    NAME_INTRO_PATTERN=re.compile(
+        r"\bmy\s+name\s+is\s+([A-Za-z]+(?:\s+[A-Za-z]+){0,2}?)(?=\s+(?:i\b|and\b|from\b|in\b|at\b|got\b|with\b)|[,.!\r\n]|$)",
         re.IGNORECASE,
     )
     SALUTATION_NAME_PATTERN=re.compile(
-        r"\b(?:Mr\.|Ms\.|Shri|Smt\.|Kumar|Kumari)[ \t]+([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,3})\b"
+        r"\b(?:Mr\.|Ms\.|Mrs\.|Shri|Smt\.|Kumar|Kumari)[ \t]+([A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+){1,3})\b"
+    )
+    DOB_PATTERN=re.compile(
+        r"\b(?:DOB|D\.O\.B\.|Date\s+of\s+Birth)\s*[:\-]?\s*(\d{2}[/-]\d{2}[/-]\d{4}|\d{4}[/-]\d{2}[/-]\d{2})\b",
+        re.IGNORECASE,
+    )
+    PASSPORT_PATTERN=re.compile(
+        r"\bPassport(?:\s*(?:No|Number|Ref|Reference))?\s*[:.#-]?\s*([A-Z][0-9]{7})\b",
+        re.IGNORECASE,
     )
 
     FIRST_NAMES=[
@@ -82,13 +98,27 @@ class PIIDetector:
         for m in self.PINCODE_PATTERN.finditer(text):
             matches.append(PIIMatch("PINCODE",m.group(1).strip(),m.start(1),m.end(1)))
 
+        for m in self.ADDRESS_PINCODE_PATTERN.finditer(text):
+            matches.append(PIIMatch("PINCODE",m.group(1).strip(),m.start(1),m.end(1)))
+
         for m in self.NAME_HEADER_PATTERN.finditer(text):
+            val=m.group(1).strip()
+            if val and len(val)>2:
+                matches.append(PIIMatch("NAME",val,m.start(1),m.end(1)))
+
+        for m in self.NAME_INTRO_PATTERN.finditer(text):
             val=m.group(1).strip()
             if val and len(val)>2:
                 matches.append(PIIMatch("NAME",val,m.start(1),m.end(1)))
 
         for m in self.SALUTATION_NAME_PATTERN.finditer(text):
             matches.append(PIIMatch("NAME",m.group(0).strip(),m.start(),m.end()))
+
+        for m in self.DOB_PATTERN.finditer(text):
+            matches.append(PIIMatch("DOB",m.group(1).strip(),m.start(1),m.end(1)))
+
+        for m in self.PASSPORT_PATTERN.finditer(text):
+            matches.append(PIIMatch("PASSPORT",m.group(1).strip(),m.start(1),m.end(1)))
 
         matches.sort(key=lambda m:(m.start,-(m.end-m.start)))
         filtered=[]
@@ -151,9 +181,23 @@ class PIIDetector:
         elif pii_type=="NAME":
             first=self._rng.choice(self.FIRST_NAMES)
             last=self._rng.choice(self.LAST_NAMES)
-            for sal in ["Mr. ","Ms. ","Shri ","Smt. ","Kumar ","Kumari "]:
+            for sal in ["Mr. ","Ms. ","Mrs. ","Shri ","Smt. ","Kumar ","Kumari "]:
                 if original.startswith(sal):
                     return f"{sal}{first} {last}"
             return f"{first} {last}"
+
+        elif pii_type=="DOB":
+            sep="-" if "-" in original else "/"
+            day=f"{self._rng.randint(1,28):02d}"
+            month=f"{self._rng.randint(1,12):02d}"
+            year=str(self._rng.randint(1995,2005))
+            if len(original)>=4 and original[:4].isdigit():
+                return f"{year}{sep}{month}{sep}{day}"
+            return f"{day}{sep}{month}{sep}{year}"
+
+        elif pii_type=="PASSPORT":
+            letter=self._rng.choice("ABCDEFGHJKLMNPRSTUVWXYZ")
+            digits="".join(str(self._rng.randint(0,9)) for _ in range(7))
+            return f"{letter}{digits}"
 
         return f"SURROGATE_{pii_type}"

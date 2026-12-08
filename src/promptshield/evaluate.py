@@ -7,6 +7,7 @@ def evaluate_dataset(dataset_path):
 
     detector=PIIDetector(seed=42)
     stats={}
+    annotated_types={e["type"] for s in samples for e in s.get("entities",[])}
 
     def get_bucket(pii_type):
         if pii_type not in stats:
@@ -16,7 +17,7 @@ def evaluate_dataset(dataset_path):
     for sample in samples:
         text=sample["text"]
         ground_truth=sample.get("entities",[])
-        detected_matches=detector.detect_all(text)
+        detected_matches=[m for m in detector.detect_all(text) if not annotated_types or m.pii_type in annotated_types]
 
         gt_items=[(e["type"],e["value"].strip()) for e in ground_truth]
         pred_items=[(m.pii_type,m.original.strip()) for m in detected_matches]

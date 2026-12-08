@@ -53,3 +53,17 @@ def test_evaluation_benchmark_50_samples():
     assert overall["fn"] <= 40
     assert overall["precision"] > 95.0
     assert overall["recall"] > 90.0
+
+def test_all_usecase_pii_round_trip():
+    engine = PromptShieldEngine(seed=42)
+    prompt = (
+        "Student Name: Sneha Kulkarni | Father's Name: Mohan Kulkarni\n"
+        "DOB: 14/05/2002 | Passport No: K1928374 | PAN: ABCDE1234F\n"
+        "Mobile: +91 9876543210 | Email: sneha@gmail.com | UPI: sneha@oksbi\n"
+        "Bank A/c No: 38491029481 | IFSC: SBIN0001234 | Address: Hyderabad - 500039"
+    )
+    redacted = engine.redact(prompt)
+    for secret in ["Sneha Kulkarni", "Mohan Kulkarni", "14/05/2002", "K1928374", "ABCDE1234F", "9876543210", "sneha@gmail.com", "sneha@oksbi", "38491029481", "SBIN0001234", "500039"]:
+        assert secret not in redacted
+    restored = engine.restore(redacted)
+    assert restored == prompt

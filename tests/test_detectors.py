@@ -62,3 +62,24 @@ def test_surrogate_aadhaar_validity():
     digits = "".join(ch for ch in surrogate if ch.isdigit())
     assert len(digits) == 12
     assert validate_verhoeff(digits) is True
+
+def test_detect_dob_and_passport():
+    d = PIIDetector(seed=42)
+    text = "DOB: 15/08/2003, Passport No: Z4829103"
+    matches = d.detect_all(text)
+    assert [(m.pii_type, m.original) for m in matches] == [("DOB", "15/08/2003"), ("PASSPORT", "Z4829103")]
+
+def test_detect_usecase_names_and_address_pincode():
+    d = PIIDetector(seed=42)
+    text = (
+        "My name is Nacy wheeler i got rank 10 in hyderabad 500039 area.\n"
+        "Father's Name: Suresh Rao | Scholar Name: Ananya Reddy\n"
+        "Venue PIN Code: 500015"
+    )
+    matches = d.detect_all(text)
+    found = [(m.pii_type, m.original) for m in matches]
+    assert ("NAME", "Nacy wheeler") in found
+    assert ("NAME", "Suresh Rao") in found
+    assert ("NAME", "Ananya Reddy") in found
+    assert ("PINCODE", "500039") in found
+    assert ("PINCODE", "500015") not in found
